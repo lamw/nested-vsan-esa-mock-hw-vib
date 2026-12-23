@@ -6,12 +6,14 @@ vSAN ESA Hardware Mock VIB for Nested ESXi containing [stress.json](stress.json)
 * Ubuntu 22.03 or later
 * Docker installed
 
-## Pre-Built VIB/Offline Bundle for ESXi 7.x/8.x
+## Pre-Built VIB/Offline Bundle for ESXi 8.x/9.x
 
 Please see `Releases` tab for download
 
 * **[nested-vsan-esa-mock-hw.vib](https://github.com/lamw/nested-vsan-esa-mock-hw-vib/releases)** (SHA256: f04d09b7b5392d53b9828f3c0b753722ad2e6d7fee29ca4610f449b2c0c4a10e)
 * **[nested-vsan-esa-mock-hw-offline-bundle.zip](https://github.com/lamw/nested-vsan-esa-mock-hw-vib/releases)** (SHA256: 04ec43a7307fd22edf89356c69140cc7bc0ef569b152a1ed2fba923b5e68b11b)
+
+The VIB and offline bundle declare both `8.*` and `9.*` as supported ESXi platforms (see `CUSTOM_VIB_ESXI_COMPAT` and `CUSTOM_VIB_ESXI_COMPAT_EXTRA` in `create_nested_vsan_esa_mock_hw_vib.sh`), so the offline bundle can be imported into the vSphere Lifecycle Manager (vLCM) depot of a vCenter 9.x and added to a cluster image. Version `1.0.0-1.1` (bulletin `nested-vsan-esa-mock-hw_1.0.0-1.1`) replaces `1.0.0-1.0`, so vLCM remediation upgrades hosts that already have the earlier VIB installed. The SHA256 values above belong to the previous release and change when the release assets are rebuilt.
 
 ## Usage
 
