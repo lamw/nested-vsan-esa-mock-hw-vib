@@ -8,13 +8,21 @@ CUSTOM_VIB_VENDOR_URL="https://williamlam.com"
 CUSTOM_VIB_VSPHERE_UI_LABEL="Nested vSAN ESA Mock HW"
 CUSTOM_VIB_SUMMARY="Nested vSAN ESA Mock HW VIB"
 CUSTOM_VIB_DESCRIPTION="Nested vSAN ESA Mock HW VIB"
-CUSTOM_VIB_ESXI_COMPAT=8 #compat with both ESXi 7.x and 8.x
+CUSTOM_VIB_ESXI_COMPAT=8 #primary ESXi major version
+CUSTOM_VIB_ESXI_COMPAT_EXTRA="9" #additional ESXi major versions (space separated), so the VIB/bundle is compatible with ESXi 8.x and 9.x
 
 ### DO NOT EDIT BEYOND HERE ###
 
 CUSTOM_VIB_TEMP_DIR=/tmp/vib-temp-$$
 CUSTOM_VIB_VERSION="1.0.0-1.0"
 CUSTOM_VIB_BUILD_DATE=$(date '+%Y-%m-%dT%H:%I:%S')
+
+# One softwarePlatform element per supported ESXi major version
+CUSTOM_VIB_SOFTWARE_PLATFORMS=""
+for VER in ${CUSTOM_VIB_ESXI_COMPAT} ${CUSTOM_VIB_ESXI_COMPAT_EXTRA}; do
+  CUSTOM_VIB_SOFTWARE_PLATFORMS="${CUSTOM_VIB_SOFTWARE_PLATFORMS}    <softwarePlatform version=\"${VER}.*\" locale=\"\" productLineID=\"embeddedEsx\" />
+"
+done
 
 COLOR='\033[0;32m'
 NOCOLOR='\033[0m'
@@ -73,8 +81,7 @@ cat > ${VIB_DESC_FILE} << __VIB_DESC__
   </software-tags>
   <system-requires>
     <maintenance-mode>false</maintenance-mode>
-    <softwarePlatform version="${CUSTOM_VIB_ESXI_COMPAT}.*" locale="" productLineID="embeddedEsx" />
-  </system-requires>
+${CUSTOM_VIB_SOFTWARE_PLATFORMS}  </system-requires>
   <file-list>
 ${PAYLOAD_FILES}
   </file-list>
@@ -121,6 +128,35 @@ sed -i "s|<releaseDate>|<componentVersionSpec uiString=\"${CUSTOM_VIB_VERSION}\"
 sed -i "s/5.\*/${CUSTOM_VIB_ESXI_COMPAT}.\*/g" ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/bulletins/nested-vsan-esa-mock-hw.xml
 sed -i "s|<kbUrl>unknown</kbUrl>|<kbUrl>${CUSTOM_VIB_VENDOR_URL}</kbUrl>|g" ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/bulletins/nested-vsan-esa-mock-hw.xml
 sed -i "s|</system-requires>|<softwarePlatform version=\"${CUSTOM_VIB_ESXI_COMPAT}.*\" locale=\"\" productLineID=\"embeddedEsx\"/>&|" ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/vibs/nested-vsan-esa-mock-hw-*.xml
+# add the additional ESXi major versions next to the primary one
+for VER in ${CUSTOM_VIB_ESXI_COMPAT_EXTRA}; do
+  # copy each softwarePlatform/swPlatform element of the primary version
+  sed -i -E "s#<(softwarePlatform|swPlatform)([^>]*)version=\"${CUSTOM_VIB_ESXI_COMPAT}\.\*\"([^>]*)/>#&<\1\2version=\"${VER}.*\"\3/>#g" \
+    ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/vmware.xml \
+    ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/bulletins/nested-vsan-esa-mock-hw.xml \
+    ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/vibs/nested-vsan-esa-mock-hw-*.xml
+done
+# copy each <metadata> entry of the primary version in both vendor-index.xml files
+for VENDOR_INDEX in ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/vendor-index.xml ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata/vendor-index.xml; do
+  awk -v base="${CUSTOM_VIB_ESXI_COMPAT}" -v extra="${CUSTOM_VIB_ESXI_COMPAT_EXTRA}" '
+    /<metadata>/ { inblock=1; block="" }
+    inblock {
+      block = block $0 "\n"
+      if ($0 ~ /<\/metadata>/) {
+        inblock=0
+        printf "%s", block
+        n = split(extra, versions, " ")
+        for (i = 1; i <= n; i++) {
+          copy = block
+          gsub("<version>" base "\\.\\*</version>", "<version>" versions[i] ".*</version>", copy)
+          printf "%s", copy
+        }
+      }
+      next
+    }
+    { print }' ${VENDOR_INDEX} > ${VENDOR_INDEX}.new
+  mv -f ${VENDOR_INDEX}.new ${VENDOR_INDEX}
+done
 cd ${CUSTOM_VIB_OFFLINE_BUNDLE_NAME_EXTRACT_DIRECTORY}/metadata
 zip -r ../metadata.zip bulletins/ vendor-index.xml vibs/ vmware.xml
 cd ..
